@@ -1,0 +1,7 @@
+{
+  "app_key": "请在此处输入您的有道翻译App Key",
+  "app_secret": "请在此处输入您的有道翻译App Secret",
+  "api_url": "https://openapi.youdao.com/api",
+  "timeout": 5,
+  "max_history": 10
+}

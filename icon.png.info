@@ -1,0 +1,11 @@
+# Icon Information
+
+This file is a placeholder for the workflow icon.
+
+To add a proper icon:
+1. Create or find a 256x256 PNG image
+2. Name it "icon.png"
+3. Place it in the workflow root directory
+
+The icon should represent translation or the Youdao brand.
+Recommended: A simple "译" character or translation symbol.
