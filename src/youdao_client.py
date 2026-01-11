@@ -4,7 +4,7 @@
 import hashlib
 import time
 import uuid
-import requests
+import http_client as requests
 from typing import Dict, Any
 from .interfaces import IYoudaoAPIClient
 

@@ -8,7 +8,7 @@ import os
 import hashlib
 import time
 import uuid
-import requests
+import http_client as requests
 from datetime import datetime
 from dataclasses import dataclass
 from typing import Tuple, Optional

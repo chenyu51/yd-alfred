@@ -93,7 +93,7 @@ def main():
 def test_api_connection(app_key: str, app_secret: str) -> bool:
     """测试API连接"""
     try:
-        import requests
+        import http_client as requests
         import hashlib
         import time
         import uuid

@@ -8,11 +8,19 @@ import os
 import hashlib
 import time
 import uuid
-import requests
+import http_client as requests
 from datetime import datetime
 from dataclasses import dataclass, asdict
 from typing import Optional, List
 import re
+
+DEFAULT_CONFIG = {
+    "app_key": "",
+    "app_secret": "",
+    "api_url": "https://openapi.youdao.com/api",
+    "timeout": 5,
+    "max_history": 50,
+}
 
 # 数据模型
 @dataclass
@@ -258,7 +266,43 @@ def get_api_credentials():
     """从Alfred环境变量获取API密钥"""
     app_key = os.environ.get('app_key', '').strip()
     app_secret = os.environ.get('app_secret', '').strip()
-    return app_key, app_secret
+    if app_key and app_secret:
+        return app_key, app_secret
+    config = load_config_file()
+    return config.get("app_key", "").strip(), config.get("app_secret", "").strip()
+
+
+def get_config_path() -> str:
+    return os.path.join(os.path.dirname(__file__), "config", "config.json")
+
+
+def load_config_file() -> dict:
+    config_path = get_config_path()
+    if not os.path.exists(config_path):
+        return dict(DEFAULT_CONFIG)
+    try:
+        with open(config_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        merged = dict(DEFAULT_CONFIG)
+        merged.update(data if isinstance(data, dict) else {})
+        return merged
+    except Exception:
+        return dict(DEFAULT_CONFIG)
+
+
+def save_config_file(app_key: str, app_secret: str) -> bool:
+    config_path = get_config_path()
+    config_dir = os.path.dirname(config_path)
+    os.makedirs(config_dir, exist_ok=True)
+    try:
+        config = load_config_file()
+        config["app_key"] = app_key
+        config["app_secret"] = app_secret
+        with open(config_path, "w", encoding="utf-8") as f:
+            json.dump(config, f, ensure_ascii=False, indent=2)
+        return True
+    except Exception:
+        return False
 
 def get_query_from_args():
     """从命令行参数获取查询内容"""
@@ -346,11 +390,64 @@ def main():
                     "items": [{
                         "uid": "config_error",
                         "title": "⚠️ 配置状态：需要配置",
-                        "subtitle": "请在Alfred Preferences > Workflows > Youdao Translator > Configure Workflow 中配置API密钥",
+                        "subtitle": "输入：yd config set <AppKey> <AppSecret> 进行配置",
                         "arg": "config_error",
                         "valid": False
                     }]
                 }
+        elif query.strip().lower().startswith("config "):
+            # 配置设置：config set <app_key> <app_secret> 或 config <app_key> <app_secret>
+            parts = query.strip().split()
+            if len(parts) >= 3 and parts[1].lower() == "set":
+                app_key = parts[2]
+                app_secret = parts[3] if len(parts) >= 4 else ""
+            else:
+                app_key = parts[1] if len(parts) >= 2 else ""
+                app_secret = parts[2] if len(parts) >= 3 else ""
+
+            if not app_key or not app_secret:
+                result = {
+                    "items": [{
+                        "uid": "config_set_help",
+                        "title": "配置格式错误",
+                        "subtitle": "用法：yd config set <AppKey> <AppSecret>",
+                        "arg": "",
+                        "valid": False
+                    }]
+                }
+            elif len(app_key) < 10 or len(app_secret) < 10:
+                result = {
+                    "items": [{
+                        "uid": "config_set_invalid",
+                        "title": "配置失败",
+                        "subtitle": "AppKey/AppSecret 长度不正确，请检查后重试",
+                        "arg": "",
+                        "valid": False
+                    }]
+                }
+            else:
+                saved = save_config_file(app_key, app_secret)
+                config_path = get_config_path()
+                if saved:
+                    result = {
+                        "items": [{
+                            "uid": "config_set_ok",
+                            "title": "✅ 配置已保存",
+                            "subtitle": f"已写入配置文件: {config_path}",
+                            "arg": "config_ok",
+                            "valid": True
+                        }]
+                    }
+                else:
+                    result = {
+                        "items": [{
+                            "uid": "config_set_fail",
+                            "title": "配置保存失败",
+                            "subtitle": f"请检查配置目录权限: {config_path}",
+                            "arg": "",
+                            "valid": False
+                        }]
+                    }
                 
         elif query.strip().lower() == "history":
             # 显示历史记录
@@ -436,7 +533,7 @@ def main():
                     "items": [{
                         "uid": "config_needed",
                         "title": "需要配置API密钥",
-                        "subtitle": "请在Alfred Preferences > Workflows > Youdao Translator > Configure Workflow 中配置API密钥",
+                        "subtitle": "输入：yd config set <AppKey> <AppSecret> 进行配置",
                         "arg": "",
                         "valid": False
                     }]
